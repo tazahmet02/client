@@ -2,7 +2,7 @@
   "modid": "haddinibilenler",
   "name": "Haddinibilenler Client",
   "description": "Haddinibilenler Factions client modu: 1.7 animasyonlari, parlaklik, pelerin ve skin secimi, ozel hub ekrani.",
-  "version": "2.0",
+  "version": "2.2",
   "mcversion": "1.8.9",
   "authorList": ["Haddinibilenler"]
 }]

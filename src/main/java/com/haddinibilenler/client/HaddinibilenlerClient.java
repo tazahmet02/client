@@ -14,7 +14,7 @@ import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.Display;
 
-@Mod(modid = HaddinibilenlerClient.MODID, name = "Haddinibilenler Client", version = "2.0",
+@Mod(modid = HaddinibilenlerClient.MODID, name = "Haddinibilenler Client", version = "2.2",
         clientSideOnly = true, acceptedMinecraftVersions = "[1.8.9]")
 public class HaddinibilenlerClient {
     public static final String MODID = "haddinibilenler";
@@ -24,6 +24,8 @@ public class HaddinibilenlerClient {
     public static final String SERVER_IP = "haddinibilenler.lav.redstone.tr";
 
     public static KeyBinding MENU_KEY;
+    public static KeyBinding ZOOM_KEY;
+    public static KeyBinding SPRINT_KEY;
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent e) {
@@ -35,6 +37,10 @@ public class HaddinibilenlerClient {
 
         MENU_KEY = new KeyBinding("Client menüsü", Keyboard.KEY_RSHIFT, "Haddinibilenler Client");
         ClientRegistry.registerKeyBinding(MENU_KEY);
+        ZOOM_KEY = new KeyBinding("Zoom (basılı tut)", Keyboard.KEY_V, "Haddinibilenler Client");
+        SPRINT_KEY = new KeyBinding("Otomatik koşmayı aç/kapa", Keyboard.KEY_R, "Haddinibilenler Client");
+        ClientRegistry.registerKeyBinding(ZOOM_KEY);
+        ClientRegistry.registerKeyBinding(SPRINT_KEY);
         MinecraftForge.EVENT_BUS.register(new ClientEvents());
 
         Display.setTitle("Haddinibilenler Client");

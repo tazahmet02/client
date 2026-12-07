@@ -5,13 +5,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.gui.Gui;
+import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.network.NetworkPlayerInfo;
 import net.minecraft.client.renderer.EntityRenderer;
 import net.minecraft.client.renderer.ItemRenderer;
 import net.minecraft.client.settings.GameSettings;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.client.event.MouseEvent;
@@ -20,6 +23,24 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 
 public class ClientEvents {
+
+    // ---- Gostergelerin okudugu degerler ----
+    public static int combo;
+    private static final List<Long> CLICKS = new ArrayList<Long>();
+
+    /** Son 1 saniyedeki sol tik sayisi. */
+    public static int cps() {
+        long now = System.currentTimeMillis();
+        while (!CLICKS.isEmpty() && now - CLICKS.get(0) > 1000L) CLICKS.remove(0);
+        return CLICKS.size();
+    }
+
+    /** Sunucuya gecikme (ms). */
+    public static int ping(Minecraft mc) {
+        if (mc.thePlayer == null || mc.getNetHandler() == null) return 0;
+        NetworkPlayerInfo info = mc.getNetHandler().getPlayerInfo(mc.thePlayer.getUniqueID());
+        return info == null ? 0 : info.getResponseTime();
+    }
 
     private static class Slot {
         Object last;  // en son bizim yazdigimiz deger
@@ -34,9 +55,19 @@ public class ClientEvents {
     private boolean reflectionTried;
     private boolean swapped;
     private float prevGamma = -1.0F;
-    private final List<Long> clicks = new ArrayList<Long>();
 
-    // ---------- Tick: menu tusu, parlaklik, 1.7 el animasyonu ----------
+    private boolean zooming;
+    private float savedFov;
+    private boolean savedSmooth;
+    private boolean forcedSprint;
+
+    private EntityLivingBase comboTarget;
+    private int prevTargetHurt;
+    private int prevPlayerHurt;
+    private long attackTime;
+    private long lastHit;
+
+    // ---------- Tick: menu tusu, parlaklik, zoom, kosma, combo ----------
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
@@ -47,6 +78,13 @@ public class ClientEvents {
         if (HaddinibilenlerClient.MENU_KEY.isPressed() && mc.currentScreen == null) {
             mc.displayGuiScreen(new ModulesScreen(null));
         }
+        if (HaddinibilenlerClient.SPRINT_KEY.isPressed() && mc.currentScreen == null) {
+            Settings.toggleSprint = !Settings.toggleSprint;
+            Settings.save();
+        }
+        handleZoom(mc);
+        handleSprint(mc);
+        handleCombo(mc);
 
         GameSettings gs = mc.gameSettings;
         if (Settings.fullbright) {
@@ -58,6 +96,62 @@ public class ClientEvents {
             gs.gammaSetting = prevGamma >= 0.0F ? prevGamma : 1.0F;
             prevGamma = -1.0F;
         }
+    }
+
+    // ---------- Zoom (tusa basili tutunca) ----------
+    private void handleZoom(Minecraft mc) {
+        GameSettings gs = mc.gameSettings;
+        boolean want = Settings.zoom && mc.thePlayer != null && mc.currentScreen == null
+                && HaddinibilenlerClient.ZOOM_KEY.isKeyDown();
+        if (want && !zooming) {
+            zooming = true;
+            savedFov = gs.fovSetting;
+            savedSmooth = gs.smoothCamera;
+            gs.fovSetting = 30.0F;
+            gs.smoothCamera = true;
+        } else if (!want && zooming) {
+            zooming = false;
+            gs.fovSetting = savedFov;
+            gs.smoothCamera = savedSmooth;
+        }
+    }
+
+    // ---------- Otomatik kosma ----------
+    private void handleSprint(Minecraft mc) {
+        GameSettings gs = mc.gameSettings;
+        int code = gs.keyBindSprint.getKeyCode();
+        boolean want = Settings.toggleSprint && mc.thePlayer != null && mc.currentScreen == null
+                && gs.keyBindForward.isKeyDown() && !mc.thePlayer.isSneaking();
+        if (want) {
+            KeyBinding.setKeyBindState(code, true);
+            forcedSprint = true;
+        } else if (forcedSprint) {
+            KeyBinding.setKeyBindState(code, false);
+            forcedSprint = false;
+        }
+    }
+
+    // ---------- Combo: art arda vuruslar, hasar alinca sifirlanir ----------
+    private void handleCombo(Minecraft mc) {
+        EntityPlayerSP p = mc.thePlayer;
+        if (p == null) {
+            combo = 0;
+            comboTarget = null;
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (comboTarget != null) {
+            int ht = comboTarget.hurtTime;
+            if (ht > prevTargetHurt && now - attackTime < 700L) {
+                combo++;
+                lastHit = now;
+            }
+            prevTargetHurt = ht;
+            if (comboTarget.isDead || now - attackTime > 1500L) comboTarget = null;
+        }
+        if (p.hurtTime > prevPlayerHurt) combo = 0;
+        prevPlayerHurt = p.hurtTime;
+        if (combo > 0 && now - lastHit > 4000L) combo = 0;
     }
 
     /** Oyunun el cizicisini (ItemRenderer) 1.7 animasyonlu olanla degistirir. */
@@ -150,27 +244,30 @@ public class ClientEvents {
         }
     }
 
-    // ---------- CPS sayaci ----------
+    // ---------- Sol tik: CPS sayaci ve combo hedefi ----------
     @SubscribeEvent
     public void onMouse(MouseEvent e) {
-        if (e.button == 0 && e.buttonstate) clicks.add(System.currentTimeMillis());
+        if (e.button != 0 || !e.buttonstate) return;
+        long now = System.currentTimeMillis();
+        CLICKS.add(now);
+
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.currentScreen == null && mc.objectMouseOver != null
+                && mc.objectMouseOver.typeOfHit == MovingObjectPosition.MovingObjectType.ENTITY
+                && mc.objectMouseOver.entityHit instanceof EntityLivingBase) {
+            comboTarget = (EntityLivingBase) mc.objectMouseOver.entityHit;
+            prevTargetHurt = comboTarget.hurtTime;
+            attackTime = now;
+        }
     }
 
-    // ---------- FPS / CPS gostergesi ----------
+    // ---------- Ekran gostergeleri ----------
     @SubscribeEvent
     public void onOverlay(RenderGameOverlayEvent.Text e) {
-        if (!Settings.hud) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.gameSettings.showDebugInfo) return;
-
-        long now = System.currentTimeMillis();
-        while (!clicks.isEmpty() && now - clicks.get(0) > 1000L) clicks.remove(0);
-
-        String text = "Haddinibilenler  |  FPS " + Minecraft.getDebugFPS() + "  |  CPS " + clicks.size();
-        FontRenderer fr = mc.fontRendererObj;
-        int w = fr.getStringWidth(text) + 12;
-        Gui.drawRect(4, 4, 4 + w, 18, 0x99000000);
-        Gui.drawRect(4, 4, 6, 18, 0xFF22C55E);
-        fr.drawStringWithShadow(text, 11, 8, 0xFFFFFFFF);
+        if (mc.gameSettings.showDebugInfo || mc.thePlayer == null) return;
+        if (mc.currentScreen instanceof HudEditorScreen) return; // duzenleme ekraninin kendi onizlemesi var
+        ScaledResolution sr = new ScaledResolution(mc);
+        Hud.render(mc, sr.getScaledWidth(), sr.getScaledHeight());
     }
 }

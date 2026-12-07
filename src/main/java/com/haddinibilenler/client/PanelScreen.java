@@ -40,6 +40,7 @@ public abstract class PanelScreen extends BaseScreen {
         t1.primary = tabIndex() == 1;
         buttonList.add(t0);
         buttonList.add(t1);
+        buttonList.add(new FlatButton(103, px + 164, py + 7, 74, 18, "Düzen"));
         buttonList.add(new FlatButton(102, px + PW - 62, py + 7, 54, 18, "Kapat"));
         buildContent();
     }
@@ -50,6 +51,8 @@ public abstract class PanelScreen extends BaseScreen {
             if (tabIndex() != 0) mc.displayGuiScreen(new ModulesScreen(parent));
         } else if (b.id == 101) {
             if (tabIndex() != 1) mc.displayGuiScreen(new CosmeticsScreen(parent));
+        } else if (b.id == 103) {
+            mc.displayGuiScreen(new HudEditorScreen(parent));
         } else if (b.id == 102) {
             mc.displayGuiScreen(parent);
         } else {

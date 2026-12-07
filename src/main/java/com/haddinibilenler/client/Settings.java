@@ -9,14 +9,32 @@ import java.io.OutputStreamWriter;
 import java.util.Properties;
 
 public class Settings {
+    // Eski ozellikler
     public static boolean fullbright = true;
     public static boolean oldAnimations = true;
     public static boolean hud = true;
     public static boolean hub = true;
+    // Yeni ozellikler
+    public static boolean keystrokes = true;
+    public static boolean armorHud = true;
+    public static boolean coords = false;
+    public static boolean potionHud = true;
+    public static boolean zoom = true;
+    public static boolean toggleSprint = false;
+    public static boolean lowFire = true;
+    public static boolean combo = true;
+    public static boolean ping = true;
+    public static boolean oldEating = true;
+    public static int swingStyle = 0;
+
     public static String cape = "default";
     public static String skin = "default";
     public static String lastIp = "";
     private static File file;
+
+    private static boolean bool(Properties p, String key, boolean def) {
+        return Boolean.parseBoolean(p.getProperty(key, String.valueOf(def)));
+    }
 
     public static void load(File dir) {
         file = new File(dir, "settings.properties");
@@ -29,10 +47,26 @@ public class Settings {
             in = new FileInputStream(file);
             Properties p = new Properties();
             p.load(new InputStreamReader(in, "UTF-8"));
-            fullbright = Boolean.parseBoolean(p.getProperty("fullbright", "true"));
-            oldAnimations = Boolean.parseBoolean(p.getProperty("oldAnimations", "true"));
-            hud = Boolean.parseBoolean(p.getProperty("hud", "true"));
-            hub = Boolean.parseBoolean(p.getProperty("hub", p.getProperty("startScreen", "true")));
+            fullbright = bool(p, "fullbright", true);
+            oldAnimations = bool(p, "oldAnimations", true);
+            hud = bool(p, "hud", true);
+            hub = bool(p, "hub", bool(p, "startScreen", true));
+            keystrokes = bool(p, "keystrokes", true);
+            armorHud = bool(p, "armorHud", true);
+            coords = bool(p, "coords", false);
+            potionHud = bool(p, "potionHud", true);
+            zoom = bool(p, "zoom", true);
+            toggleSprint = bool(p, "toggleSprint", false);
+            lowFire = bool(p, "lowFire", true);
+            combo = bool(p, "combo", true);
+            ping = bool(p, "ping", true);
+            oldEating = bool(p, "oldEating", true);
+            try {
+                swingStyle = Integer.parseInt(p.getProperty("swingStyle", "0").trim());
+            } catch (NumberFormatException ex) {
+                swingStyle = 0;
+            }
+            Hud.load(p);
             cape = p.getProperty("cape", "default");
             skin = p.getProperty("skin", "default");
             lastIp = p.getProperty("lastIp", "");
@@ -53,6 +87,18 @@ public class Settings {
             p.setProperty("oldAnimations", String.valueOf(oldAnimations));
             p.setProperty("hud", String.valueOf(hud));
             p.setProperty("hub", String.valueOf(hub));
+            p.setProperty("keystrokes", String.valueOf(keystrokes));
+            p.setProperty("armorHud", String.valueOf(armorHud));
+            p.setProperty("coords", String.valueOf(coords));
+            p.setProperty("potionHud", String.valueOf(potionHud));
+            p.setProperty("zoom", String.valueOf(zoom));
+            p.setProperty("toggleSprint", String.valueOf(toggleSprint));
+            p.setProperty("lowFire", String.valueOf(lowFire));
+            p.setProperty("combo", String.valueOf(combo));
+            p.setProperty("ping", String.valueOf(ping));
+            p.setProperty("oldEating", String.valueOf(oldEating));
+            p.setProperty("swingStyle", String.valueOf(swingStyle));
+            Hud.save(p);
             p.setProperty("cape", cape);
             p.setProperty("skin", skin);
             p.setProperty("lastIp", lastIp == null ? "" : lastIp);

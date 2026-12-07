@@ -110,7 +110,7 @@ public class HubScreen extends BaseScreen {
         ipField.drawTextBox();
 
         drawString(fontRendererObj, "Oyuncu: " + mc.getSession().getUsername(), 8, height - 14, Theme.MUTED);
-        String ver = "Haddinibilenler Client v2.0";
+        String ver = "Haddinibilenler Client v2.2";
         drawString(fontRendererObj, ver, width - fontRendererObj.getStringWidth(ver) - 8, height - 14, Theme.GREEN);
 
         super.drawScreen(mouseX, mouseY, partialTicks);
