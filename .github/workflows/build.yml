@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -28,3 +31,13 @@ jobs:
         with:
           name: HaddinibilenlerClient
           path: build/libs/*.jar
+
+      - name: Siteye hazir jar yayinla
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          JAR=$(ls build/libs/*.jar | grep -v -- '-sources' | head -n 1)
+          cp "$JAR" HaddinibilenlerClient.jar
+          gh release delete son-surum --yes --cleanup-tag --repo "${{ github.repository }}" || true
+          gh release create son-surum HaddinibilenlerClient.jar --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Haddinibilenler Client" --notes "En son client surumu"
